@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { auth } from '../api/client'
+import AuthLayout from '../components/AuthLayout'
+import { AlertIcon, Spinner } from '../components/Icons'
 
 export default function Register({ onRegister }) {
   const [email, setEmail] = useState('')
@@ -33,73 +35,88 @@ export default function Register({ onRegister }) {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-indigo-600 to-purple-700 flex items-center justify-center">
-      <div className="bg-white rounded-lg shadow-xl p-8 w-full max-w-md">
-        <h1 className="text-3xl font-bold text-center mb-6 text-gray-800">Create Account</h1>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {error && <div className="bg-red-100 text-red-700 p-4 rounded">{error}</div>}
-
-          <div>
-            <label className="block text-gray-700 font-medium mb-2">Email</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="input-field"
-              required
-            />
+    <AuthLayout
+      title="Create account"
+      subtitle="Start hiding data in seconds"
+      footer={
+        <>
+          Already have an account?{' '}
+          <Link to="/login" className="font-semibold text-indigo-300 hover:text-indigo-200">
+            Sign in
+          </Link>
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {error && (
+          <div className="alert-error" role="alert">
+            <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
+            {error}
           </div>
+        )}
 
-          <div>
-            <label className="block text-gray-700 font-medium mb-2">Username</label>
-            <input
-              type="text"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              className="input-field"
-              required
-            />
-          </div>
+        <div>
+          <label htmlFor="email" className="label">Email</label>
+          <input
+            id="email"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="input-field"
+            placeholder="you@example.com"
+            required
+          />
+        </div>
 
+        <div>
+          <label htmlFor="username" className="label">Username</label>
+          <input
+            id="username"
+            type="text"
+            autoComplete="username"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            className="input-field"
+            placeholder="yourname"
+            required
+          />
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-gray-700 font-medium mb-2">Password</label>
+            <label htmlFor="password" className="label">Password</label>
             <input
+              id="password"
               type="password"
+              autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="input-field"
+              placeholder="••••••••"
               required
             />
           </div>
-
           <div>
-            <label className="block text-gray-700 font-medium mb-2">Confirm Password</label>
+            <label htmlFor="confirm" className="label">Confirm</label>
             <input
+              id="confirm"
               type="password"
+              autoComplete="new-password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               className="input-field"
+              placeholder="••••••••"
               required
             />
           </div>
+        </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="btn-primary w-full disabled:opacity-50"
-          >
-            {loading ? 'Creating account...' : 'Register'}
-          </button>
-        </form>
-
-        <p className="text-center mt-4 text-gray-600">
-          Already have an account?{' '}
-          <Link to="/login" className="text-indigo-600 hover:underline">
-            Login here
-          </Link>
-        </p>
-      </div>
-    </div>
+        <button type="submit" disabled={loading} className="btn-primary w-full">
+          {loading && <Spinner className="h-4 w-4" />}
+          {loading ? 'Creating account...' : 'Create account'}
+        </button>
+      </form>
+    </AuthLayout>
   )
 }
