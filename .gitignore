@@ -1,0 +1,35 @@
+# Backend
+backend/.env
+backend/__pycache__/
+backend/.pytest_cache/
+backend/.venv/
+backend/outputs/
+backend/*.pyc
+backend/dist/
+backend/build/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.env.local
+frontend/.env.production.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+.env.local
+*.log
+
+# General
+.tmp/
+*.zip
