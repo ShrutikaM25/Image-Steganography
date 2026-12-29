@@ -26,7 +26,7 @@ def test_lsb_encode_decode():
     img_bytes.seek(0)
 
     # Test message
-    secret = b"Hello, this is a secret message! 🔐"
+    secret = b"Hello, this is a secret message!"
     print(f"2️⃣  Secret message: {secret.decode()}")
 
     # Calculate capacity
