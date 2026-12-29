@@ -20,12 +20,13 @@ class Job(Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id = Column(UUID(as_uuid=True), nullable=False, index=True)
-    job_type = Column(String, nullable=False)  # encode/decode
+    job_type = Column(String, nullable=False)  # encode/decode/batch_encode
     status = Column(String, default="pending")  # pending/processing/completed/failed
     file_url = Column(String)
     output_url = Column(String)
-    algorithm = Column(String, default="lsb")  # lsb/dct/dwt
-    file_type = Column(String)  # image/video/audio
+    algorithm = Column(String, default="lsb")  # lsb/dct/dwt/lsb-video/lsb-audio
+    file_type = Column(String)  # image/video/audio/batch
     error_message = Column(String, nullable=True)
+    task_id = Column(String, nullable=True, index=True)  # Celery task ID
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     completed_at = Column(DateTime(timezone=True), nullable=True)

@@ -16,3 +16,8 @@ aiofiles==23.2.1
 pytest==7.4.3
 pytest-asyncio==0.21.1
 httpx==0.25.2
+opencv-python==4.8.1.78
+librosa==0.10.0
+scipy==1.11.4
+soundfile==0.12.1
+numpy==1.24.3

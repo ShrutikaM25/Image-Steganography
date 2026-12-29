@@ -14,6 +14,15 @@ from app.models import User, Job
 from app.schemas import UserRegister, UserLogin, Token, JobCreate, JobResponse
 from app.security import hash_password, verify_password, create_access_token, get_current_user
 from app.steganography import encode_lsb_image, decode_lsb_image, calculate_capacity
+from app.video_stego import encode_video_lsb, decode_video_lsb, calculate_video_capacity
+from app.audio_stego import encode_audio_lsb, decode_audio_lsb, calculate_audio_capacity
+from app.compression import CompressionManager
+from app.celery_tasks import (
+    encode_image_task, decode_image_task,
+    encode_video_task, decode_video_task,
+    encode_audio_task, decode_audio_task,
+    batch_encode_task
+)
 
 # Create tables
 Base.metadata.create_all(bind=engine)
@@ -212,6 +221,323 @@ async def get_capacity(file: UploadFile = File(...)):
         return {"capacity_bytes": capacity, "capacity_mb": capacity / (1024*1024)}
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+
+# ============= Video Endpoints (Phase 2) =============
+
+@app.post("/api/encode/video")
+async def encode_video(
+    file: UploadFile = File(...),
+    secret_data: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Hide data in video file"""
+    try:
+        video_data = await file.read()
+        secret = await secret_data.read()
+
+        if len(video_data) > settings.MAX_FILE_SIZE:
+            raise HTTPException(status_code=400, detail="Video file too large")
+
+        # Save temp video
+        temp_video = f"temp/{uuid.uuid4()}.mp4"
+        os.makedirs("temp", exist_ok=True)
+        with open(temp_video, 'wb') as f:
+            f.write(video_data)
+
+        # Queue async task
+        output_id = str(uuid.uuid4())
+        output_path = f"outputs/{output_id}.mp4"
+        os.makedirs("outputs", exist_ok=True)
+
+        task = encode_video_task.delay(temp_video, output_path, secret.decode(), "password")
+
+        # Create job record
+        job = Job(
+            user_id=current_user.id,
+            job_type="encode",
+            status="processing",
+            algorithm="lsb-video",
+            file_type="video",
+            output_url=output_path,
+            task_id=task.id
+        )
+        db.add(job)
+        db.commit()
+
+        return {"job_id": str(job.id), "task_id": task.id, "status": "processing"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/decode/video")
+async def decode_video(
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Extract hidden data from video"""
+    try:
+        video_data = await file.read()
+
+        # Save temp video
+        temp_video = f"temp/{uuid.uuid4()}.mp4"
+        os.makedirs("temp", exist_ok=True)
+        with open(temp_video, 'wb') as f:
+            f.write(video_data)
+
+        # Queue async task
+        task = decode_video_task.delay(temp_video, "password")
+
+        # Create job record
+        job = Job(
+            user_id=current_user.id,
+            job_type="decode",
+            status="processing",
+            algorithm="lsb-video",
+            file_type="video",
+            task_id=task.id
+        )
+        db.add(job)
+        db.commit()
+
+        return {"job_id": str(job.id), "task_id": task.id, "status": "processing"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/capacity/video")
+async def get_video_capacity(file: UploadFile = File(...)):
+    """Calculate capacity for video file"""
+    try:
+        video_data = await file.read()
+
+        # Save temp video
+        temp_video = f"temp/{uuid.uuid4()}.mp4"
+        os.makedirs("temp", exist_ok=True)
+        with open(temp_video, 'wb') as f:
+            f.write(video_data)
+
+        success, capacity, message = calculate_video_capacity(temp_video)
+
+        # Cleanup
+        os.remove(temp_video)
+
+        if success:
+            return {"capacity_bytes": capacity, "capacity_mb": capacity / (1024*1024), "message": message}
+        else:
+            raise HTTPException(status_code=400, detail=message)
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+# ============= Audio Endpoints (Phase 2) =============
+
+@app.post("/api/encode/audio")
+async def encode_audio(
+    file: UploadFile = File(...),
+    secret_data: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Hide data in audio file"""
+    try:
+        audio_data = await file.read()
+        secret = await secret_data.read()
+
+        # Save temp audio
+        temp_audio = f"temp/{uuid.uuid4()}.wav"
+        os.makedirs("temp", exist_ok=True)
+        with open(temp_audio, 'wb') as f:
+            f.write(audio_data)
+
+        # Queue async task
+        output_id = str(uuid.uuid4())
+        output_path = f"outputs/{output_id}.wav"
+        os.makedirs("outputs", exist_ok=True)
+
+        task = encode_audio_task.delay(temp_audio, output_path, secret.decode(), "password")
+
+        # Create job record
+        job = Job(
+            user_id=current_user.id,
+            job_type="encode",
+            status="processing",
+            algorithm="lsb-audio",
+            file_type="audio",
+            output_url=output_path,
+            task_id=task.id
+        )
+        db.add(job)
+        db.commit()
+
+        return {"job_id": str(job.id), "task_id": task.id, "status": "processing"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/decode/audio")
+async def decode_audio(
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Extract hidden data from audio"""
+    try:
+        audio_data = await file.read()
+
+        # Save temp audio
+        temp_audio = f"temp/{uuid.uuid4()}.wav"
+        os.makedirs("temp", exist_ok=True)
+        with open(temp_audio, 'wb') as f:
+            f.write(audio_data)
+
+        # Queue async task
+        task = decode_audio_task.delay(temp_audio, "password")
+
+        # Create job record
+        job = Job(
+            user_id=current_user.id,
+            job_type="decode",
+            status="processing",
+            algorithm="lsb-audio",
+            file_type="audio",
+            task_id=task.id
+        )
+        db.add(job)
+        db.commit()
+
+        return {"job_id": str(job.id), "task_id": task.id, "status": "processing"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/capacity/audio")
+async def get_audio_capacity(file: UploadFile = File(...)):
+    """Calculate capacity for audio file"""
+    try:
+        audio_data = await file.read()
+
+        # Save temp audio
+        temp_audio = f"temp/{uuid.uuid4()}.wav"
+        os.makedirs("temp", exist_ok=True)
+        with open(temp_audio, 'wb') as f:
+            f.write(audio_data)
+
+        success, capacity, message = calculate_audio_capacity(temp_audio)
+
+        # Cleanup
+        os.remove(temp_audio)
+
+        if success:
+            return {"capacity_bytes": capacity, "capacity_mb": capacity / (1024*1024), "message": message}
+        else:
+            raise HTTPException(status_code=400, detail=message)
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+# ============= Compression Endpoints (Phase 2) =============
+
+@app.post("/api/compress")
+def compress_data(data: str, algorithm: str = "zlib", level: int = 6):
+    """Compress data before steganography"""
+    success, compressed, message = CompressionManager.compress(
+        data.encode(), algorithm, level
+    )
+
+    if success:
+        return {
+            "compressed": compressed.hex(),
+            "original_size": len(data),
+            "compressed_size": len(compressed),
+            "message": message
+        }
+    else:
+        raise HTTPException(status_code=400, detail=message)
+
+
+@app.post("/api/decompress")
+def decompress_data(compressed_hex: str, algorithm: str = "zlib"):
+    """Decompress data after steganography"""
+    try:
+        compressed = bytes.fromhex(compressed_hex)
+        success, decompressed, message = CompressionManager.decompress(compressed, algorithm)
+
+        if success:
+            return {
+                "decompressed": decompressed.decode(),
+                "compressed_size": len(compressed),
+                "decompressed_size": len(decompressed),
+                "message": message
+            }
+        else:
+            raise HTTPException(status_code=400, detail=message)
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+# ============= Batch Processing (Phase 2) =============
+
+@app.post("/api/batch/encode")
+async def batch_encode(
+    files: list[UploadFile] = File(...),
+    output_format: str = "encrypted",
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Batch process multiple files"""
+    try:
+        file_list = []
+        temp_dir = f"temp/{uuid.uuid4()}"
+        os.makedirs(temp_dir, exist_ok=True)
+
+        # Save uploaded files
+        for file in files:
+            file_data = await file.read()
+            file_path = os.path.join(temp_dir, file.filename)
+            with open(file_path, 'wb') as f:
+                f.write(file_data)
+            file_list.append(file_path)
+
+        # Queue batch task
+        output_dir = f"outputs/{uuid.uuid4()}"
+        task = batch_encode_task.delay(file_list, output_dir, "password")
+
+        # Create job record
+        job = Job(
+            user_id=current_user.id,
+            job_type="batch_encode",
+            status="processing",
+            algorithm="batch-lsb",
+            file_type="batch",
+            output_url=output_dir,
+            task_id=task.id
+        )
+        db.add(job)
+        db.commit()
+
+        return {"job_id": str(job.id), "task_id": task.id, "status": "processing", "files": len(files)}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# ============= Task Status =============
+
+@app.get("/api/task/{task_id}")
+def get_task_status(task_id: str):
+    """Get Celery task status"""
+    from app.celery_tasks import celery_app
+
+    task = celery_app.AsyncResult(task_id)
+
+    return {
+        "task_id": task_id,
+        "status": task.status,
+        "result": task.result if task.ready() else None,
+        "progress": task.info if task.status == 'PROGRESS' else None
+    }
 
 
 # ============= Health Check =============

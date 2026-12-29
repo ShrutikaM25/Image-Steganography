@@ -1,0 +1,61 @@
+{
+  "name": "steganography-desktop",
+  "version": "1.0.0",
+  "description": "Desktop application for image, video, and audio steganography",
+  "main": "dist/main.js",
+  "homepage": "./",
+  "scripts": {
+    "dev": "concurrently \"npm run electron\" \"npm run react-dev\"",
+    "react-dev": "cd ../frontend && npm run dev",
+    "electron": "electron . --development",
+    "build": "cd ../frontend && npm run build && npm run electron-build",
+    "electron-build": "tsc",
+    "package": "electron-builder",
+    "package:win": "electron-builder --win",
+    "package:mac": "electron-builder --mac",
+    "package:linux": "electron-builder --linux"
+  },
+  "dependencies": {
+    "electron-squirrel-startup": "^1.1.0",
+    "axios": "^1.6.2"
+  },
+  "devDependencies": {
+    "electron": "^27.0.0",
+    "electron-builder": "^24.6.4",
+    "typescript": "^5.2.2",
+    "concurrently": "^8.2.1",
+    "@electron/remote": "^2.1.2"
+  },
+  "build": {
+    "appId": "com.steganography.desktop",
+    "productName": "Steganography Platform",
+    "files": [
+      "dist/**/*",
+      "node_modules/**/*",
+      "../frontend/dist/**/*"
+    ],
+    "directories": {
+      "buildResources": "assets"
+    },
+    "win": {
+      "target": ["nsis", "portable"],
+      "icon": "assets/icon.ico"
+    },
+    "mac": {
+      "target": ["dmg", "zip"],
+      "icon": "assets/icon.icns",
+      "category": "public.app-category.utilities"
+    },
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "icon": "assets/icon.png",
+      "category": "Utility"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  }
+}

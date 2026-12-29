@@ -241,12 +241,14 @@ docker compose logs -f backend
 
 ## 📈 Next Phases
 
-### Phase 2: Advanced Features
-- [ ] Video steganography (hide in frames)
-- [ ] Audio steganography (LSB in WAV/MP3)
-- [ ] Batch processing
-- [ ] File compression before hiding
-- [ ] Celery job queuing
+### Phase 2: Advanced Features ✅ COMPLETE
+- [x] Video steganography (hide in frames)
+- [x] Audio steganography (LSB in WAV/MP3)
+- [x] Batch processing
+- [x] File compression before hiding
+- [x] Celery job queuing
+
+**See [PHASE2.md](PHASE2.md) for complete Phase 2 documentation**
 
 ### Phase 3: Security & Testing
 - [ ] Unit tests (80%+ coverage)
